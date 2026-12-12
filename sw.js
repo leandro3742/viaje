@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que abra sin internet.
 // Los datos de Google no pasan por aquí: la app los guarda aparte.
-const CACHE = 'viaje-app-v1';
-const FILES = ['./', 'index.html', 'xlsx.mini.min.js', 'manifest.webmanifest', 'icon.png'];
+const CACHE = 'viaje-app-v2';
+const FILES = ['./', 'index.html', 'xlsx.mini.min.js', 'manifest.webmanifest', 'icon.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

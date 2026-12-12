@@ -1,9 +1,12 @@
 {
-  "name": "Viaje 2027",
-  "short_name": "Viaje",
+  "name": "Superestrellados",
+  "short_name": "Superestrellados",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f5f2",
+  "background_color": "#f7f5f1",
   "theme_color": "#f6f5f2",
-  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
 }

@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Viaje">
+<meta name="apple-mobile-web-app-title" content="Superestrellados">
 <meta name="theme-color" content="#f6f5f2">
+<link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<title>Viaje 2027</title>
+<title>Superestrellados</title>
 <style>
   :root {
     --bg: #f6f5f2; --card: #fff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e7e5e0;
@@ -104,7 +105,7 @@
 <body>
 <header>
   <button class="icon-btn" id="back" hidden aria-label="Volver">‹</button>
-  <h1 id="title">🌍 Viaje 2027</h1>
+  <h1 id="title">⭐ Superestrellados</h1>
   <button class="icon-btn" id="refresh" aria-label="Actualizar"><span>↻</span></button>
 </header>
 <main id="app"></main>
@@ -341,7 +342,7 @@ function isNow(c) { const r = parseRange(c.dates); const t = new Date(); return 
 const countOf = l => !l ? 0 : l.agenda ? l.agenda.reduce((n, d) => n + d.acts.length, 0) : l.items.length;
 
 function renderList(opts = {}) {
-  $title.textContent = '🌍 Viaje 2027';
+  $title.textContent = '⭐ Superestrellados';
   $back.hidden = true;
   if (!data) { $app.innerHTML = statusLine(); return; }
   const qRaw = sessionStorage.getItem('q') || '';

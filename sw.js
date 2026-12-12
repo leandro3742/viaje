@@ -1,6 +1,8 @@
 // Guarda la app en el teléfono para que abra sin internet.
+// Siempre abre al instante desde la copia guardada y, si hay internet,
+// baja la versión nueva por detrás (se ve la próxima vez que se abre).
 // Los datos de Google no pasan por aquí: la app los guarda aparte.
-const CACHE = 'viaje-app-v2';
+const CACHE = 'viaje-app-v3';
 const FILES = ['./', 'index.html', 'xlsx.mini.min.js', 'manifest.webmanifest', 'icon.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,12 +16,19 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Primero la red (para recibir cambios de la app), si no hay, la copia guardada
-  e.respondWith(
-    fetch(e.request)
-      .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+
+  // Abrir la app (cualquier página) = siempre la misma index.html
+  const key = req.mode === 'navigate' ? './' : req;
+
+  e.respondWith(caches.open(CACHE).then(async cache => {
+    const cached = await cache.match(key, { ignoreSearch: true });
+    const update = fetch(req)
+      .then(res => { if (res.ok) cache.put(key, res.clone()); return res; })
+      .catch(() => null);
+    if (cached) { e.waitUntil(update); return cached; }
+    return (await update) || cache.match('./') || Response.error();
+  }));
 });

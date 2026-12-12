@@ -23,6 +23,7 @@
       --bad: #ff7b6e; --bad-soft: #3a1714; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
     -webkit-text-size-adjust: 100%; }
@@ -75,7 +76,7 @@
   .act .b { flex: 1; min-width: 0; }
   .act .t { font-weight: 600; }
   .act .x { font-size: 14px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
-  .act .x a, .item a.inline { color: var(--accent); }
+  .act .x a, .act .extra a, .item dd a, .note a { color: var(--accent); }
   .act .extra { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
   /* Alojamientos */
@@ -246,10 +247,10 @@ function parseCards(grid, hi) {
   return items;
 }
 
-function parseTab(sheet) {
+function parseTab(sheet, allowAgenda) {
   const grid = readGrid(sheet);
   const titleCell = (grid[0] || []).map(c => c.text).find(Boolean) || '';
-  const agendaHi = grid.findIndex(r => { const h = r.map(c => lower(c.text)); return h.some(x => /^hora/.test(x)) && h.some(x => /^actividad/.test(x)); });
+  const agendaHi = !allowAgenda ? -1 : grid.findIndex(r => { const h = r.map(c => lower(c.text)); return h.some(x => /^hora/.test(x)) && h.some(x => /^actividad/.test(x)); });
   if (agendaHi >= 0) return { titleCell, agenda: parseAgenda(grid, agendaHi) };
   const cardsHi = grid.findIndex(r => r.some(c => c.text === '#'));
   return { titleCell, items: cardsHi >= 0 ? parseCards(grid, cardsHi) : [] };
@@ -274,7 +275,10 @@ function parseRange(text) {
 
 async function fetchWorkbook(id) {
   const url = `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx&t=${Date.now()}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  // Con mala señal no esperar para siempre: a los 20 s se sigue con lo guardado
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(timer));
   if (!res.ok) throw new Error('Google respondió ' + res.status);
   return XLSX.read(await res.arrayBuffer(), { type: 'array' });
 }
@@ -286,7 +290,7 @@ async function loadFromGoogle() {
   books.forEach((wb, si) => {
     for (const tab of wb.SheetNames) {
       if (SKIP_TABS.includes(lower(tab))) continue;
-      const parsed = parseTab(wb.Sheets[tab]);
+      const parsed = parseTab(wb.Sheets[tab], keys[si] === 'act');
       const t = splitTitle(parsed.titleCell, tab);
       if (!map.has(tab)) map.set(tab, { name: tab, flag: '📍', dates: '', nights: '', lists: {} });
       const c = map.get(tab);

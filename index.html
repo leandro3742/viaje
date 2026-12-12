@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Viaje">
+<meta name="theme-color" content="#f6f5f2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Viaje 2027</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e7e5e0;
+    --accent: #2f6b55; --accent-soft: #e4efe9; --warn: #9a5b00; --warn-soft: #fbf0dd;
+    --bad: #b42318; --bad-soft: #fde8e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111; --card: #1c1c1e; --ink: #f2f2f2; --muted: #9a9aa0; --line: #2c2c2e;
+      --accent: #7cc4a5; --accent-soft: #1d2e27; --warn: #f0b45a; --warn-soft: #33270f;
+      --bad: #ff7b6e; --bad-soft: #3a1714; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 20px; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center;
+    background: var(--card); border: 1px solid var(--line); font-size: 18px; flex: none; }
+  .icon-btn.spin span { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  main { padding: 4px 16px calc(env(safe-area-inset-bottom) + 40px); max-width: 640px; margin: 0 auto; }
+  .status { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .status.err { color: var(--bad); }
+
+  /* Lista de países */
+  .country { width: 100%; text-align: left; display: flex; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+  .country.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .country .flag { font-size: 26px; width: 32px; text-align: center; flex: none; }
+  .country .info { flex: 1; min-width: 0; }
+  .country .name { font-weight: 600; }
+  .country .dates { font-size: 13px; color: var(--muted); }
+  .country .counts { font-size: 12px; color: var(--muted); text-align: right; line-height: 1.5; white-space: nowrap; }
+  .badge { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .search { width: 100%; font: inherit; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); margin-bottom: 12px; -webkit-appearance: none; }
+
+  /* Pantalla de país */
+  .hero { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  .tabs { display: flex; background: var(--line); border-radius: 10px; padding: 2px; margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 7px 0; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .empty { color: var(--muted); font-size: 14px; padding: 14px; text-align: center; }
+
+  /* Agenda por día */
+  .day { margin-bottom: 18px; scroll-margin-top: 70px; }
+  .day-h { display: flex; align-items: baseline; gap: 8px; padding: 0 2px 6px; }
+  .day-h .d { font-weight: 700; font-size: 17px; }
+  .day-h .c { color: var(--muted); font-size: 14px; flex: 1; }
+  .day.today .day-h .d { color: var(--accent); }
+  .acts { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .day.today .acts { border-color: var(--accent); }
+  .act { display: flex; gap: 12px; padding: 11px 14px; }
+  .act + .act { border-top: 1px solid var(--line); }
+  .act .h { width: 64px; flex: none; font-size: 13px; font-weight: 600; color: var(--accent); padding-top: 1px;
+    font-variant-numeric: tabular-nums; }
+  .act .h.same { visibility: hidden; }
+  .act .b { flex: 1; min-width: 0; }
+  .act .t { font-weight: 600; }
+  .act .x { font-size: 14px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .act .x a, .item a.inline { color: var(--accent); }
+  .act .extra { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* Alojamientos */
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .item .top { display: flex; gap: 8px; align-items: flex-start; }
+  .item .title { font-weight: 600; flex: 1; }
+  .item .sub { color: var(--muted); font-size: 14px; margin-top: 3px; }
+  .chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap;
+    background: var(--line); color: var(--ink); }
+  .chip.ok { background: var(--accent-soft); color: var(--accent); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .note { margin-top: 10px; font-size: 14px; background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; }
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .row-btns a, .row-btns .more { flex: 1; text-align: center; padding: 8px; border-radius: 10px; font-size: 14px;
+    font-weight: 600; text-decoration: none; list-style: none; cursor: pointer; }
+  .row-btns a { background: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .row-btns a { color: #0d211a; } }
+  .row-btns .more { background: var(--line); color: var(--ink); }
+  .item .more-data { display: none; }
+  .item.open .more-data { display: grid; }
+  .item dl { grid-template-columns: auto 1fr; gap: 3px 12px; margin: 12px 0 0; font-size: 14px; }
+  .item dt { color: var(--muted); }
+  .item dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header>
+  <button class="icon-btn" id="back" hidden aria-label="Volver">‹</button>
+  <h1 id="title">🌍 Viaje 2027</h1>
+  <button class="icon-btn" id="refresh" aria-label="Actualizar"><span>↻</span></button>
+</header>
+<main id="app"></main>
+
+<script src="xlsx.mini.min.js"></script>
+<script>
+// ===== Configuración: los dos Google Sheets =====
+const SOURCES = {
+  aloj: { label: 'Alojamientos', icon: '🏠', id: '1Btsm0Asje8XUJkYo6WfmOFs6PWkibaoumsiOaZLCpnE' },
+  act:  { label: 'Agenda',       icon: '📅', id: '1BaDGYClGA6Ynuk1LZU96s4huDeAzvVRVbGy1RbwY6u0' },
+};
+const TAB_ORDER = ['act', 'aloj'];          // pestañas dentro de cada país
+const SKIP_TABS = ['resumen', 'listas'];
+const STORE_KEY = 'viaje-data-v2';
+const AUTO_EVERY = 30 * 60000;             // actualización automática como mucho cada 30 min
+
+const MONTHS = { ene:0, feb:1, mar:2, abr:3, may:4, jun:5, jul:6, ago:7, sep:8, set:8, oct:9, nov:10, dic:11 };
+const MONTH_SHORT = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const WEEKDAYS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const $app = document.getElementById('app');
+const $title = document.getElementById('title');
+const $back = document.getElementById('back');
+const $refresh = document.getElementById('refresh');
+
+let data = null;      // { updated, countries: [...] }
+let statusMsg = '';
+let statusErr = false;
+
+// ===== Utilidades =====
+const norm = s => String(s ?? '').trim();
+const lower = s => norm(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayIso = () => isoDate(new Date());
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${(() => { try { return new URL(u.replace(/&amp;/g, '&')).hostname.replace(/^www\./, ''); } catch (e) { return 'enlace'; } })()} ↗</a>`);
+
+// La librería formatea en inglés: "9 Apr 27" → "9 abr 27", "1,436.5" → "1.436,5"
+const EN_MONTHS = { jan:'ene', feb:'feb', mar:'mar', apr:'abr', may:'may', jun:'jun', jul:'jul', aug:'ago', sep:'sep', oct:'oct', nov:'nov', dec:'dic' };
+function toSpanish(v) {
+  if (/^https?:\/\//.test(v)) return v;
+  if (/^-?\d{1,3}(,\d{3})*(\.\d+)?$/.test(v) && /[,.]/.test(v)) return v.replace(/,/g, '§').replace('.', ',').replace(/§/g, '.');
+  return v.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, m => EN_MONTHS[m.toLowerCase()]);
+}
+
+// ===== Lectura de celdas =====
+// Devuelve una grilla de { text, date (YYYY-MM-DD), time (HH:MM) } respetando fechas y horas de Excel
+function isDateFormat(z) {
+  if (!z || /general/i.test(z)) return false;
+  if (XLSX.SSF && XLSX.SSF.is_date) return XLSX.SSF.is_date(z);
+  return /[dmyhs]/i.test(z.replace(/"[^"]*"|\[[^\]]*\]/g, ''));
+}
+function readGrid(sheet) {
+  if (!sheet['!ref']) return [];
+  const r = XLSX.utils.decode_range(sheet['!ref']);
+  const grid = [];
+  for (let R = r.s.r; R <= r.e.r; R++) {
+    const row = [];
+    for (let C = 0; C <= r.e.c; C++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: R, c: C })];
+      const out = { text: '' };
+      if (cell && cell.v !== undefined && cell.v !== null) {
+        if (cell.t === 'n' && isDateFormat(cell.z)) {
+          const v = cell.v;
+          const days = Math.floor(v);
+          const mins = Math.round((v - days) * 1440);
+          if (days > 0) {
+            const u = new Date(Date.UTC(1899, 11, 30) + days * 864e5);
+            out.date = `${u.getUTCFullYear()}-${pad(u.getUTCMonth() + 1)}-${pad(u.getUTCDate())}`;
+          }
+          if (mins > 0 || days === 0) out.time = `${Math.floor(mins / 60) % 24}:${pad(mins % 60)}`;
+          out.text = out.time && !out.date ? out.time : toSpanish(norm(cell.w ?? cell.v));
+        } else {
+          out.text = toSpanish(norm(cell.w ?? cell.v));
+        }
+      }
+      row.push(out);
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+function textToIso(t) {
+  // "29/03/2027", "29-03-27", "29/3"
+  const m = norm(t).match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?$/);
+  if (!m) return null;
+  let y = m[3] ? +m[3] : 2027; if (y < 100) y += 2000;
+  return `${y}-${pad(+m[2])}-${pad(+m[1])}`;
+}
+
+// ===== Formato agenda: Fecha | Día | Ciudad | Hora | Actividad | Detalle =====
+function parseAgenda(grid, hi) {
+  const header = grid[hi].map(c => lower(c.text));
+  const col = re => header.findIndex(h => re.test(h));
+  const C = {
+    fecha: col(/^fecha/), dia: col(/^dia$/), ciudad: col(/^ciudad|^lugar|^donde/),
+    hora: col(/^hora/), act: col(/^actividad|^que hacemos/), det: col(/^detalle|^nota|^observ/),
+  };
+  const known = new Set(Object.values(C).filter(i => i >= 0));
+  const extraCols = header.map((h, i) => (h && !known.has(i) ? i : -1)).filter(i => i >= 0);
+  const cell = (row, i) => (i >= 0 && row[i]) ? row[i] : { text: '' };
+
+  const days = [];
+  let cur = null;
+  for (const row of grid.slice(hi + 1)) {
+    const f = cell(row, C.fecha);
+    const iso = f.date || textToIso(f.text);
+    if (iso || f.text) {
+      cur = { date: iso, label: f.text, dia: cell(row, C.dia).text, ciudad: cell(row, C.ciudad).text, acts: [] };
+      days.push(cur);
+    }
+    const act = cell(row, C.act).text, det = cell(row, C.det).text;
+    if (!act && !det) continue;
+    if (!cur) { cur = { date: null, label: '', dia: '', ciudad: '', acts: [] }; days.push(cur); }
+    const ciudad = cell(row, C.ciudad).text;
+    cur.acts.push({
+      hora: cell(row, C.hora).text,
+      act, det,
+      ciudad: ciudad && ciudad !== cur.ciudad ? ciudad : '',
+      extra: extraCols.map(i => [grid[hi][i].text, cell(row, i).text]).filter(([, v]) => v),
+    });
+  }
+  return days.filter(d => d.acts.length || d.date);
+}
+
+// ===== Formato tarjetas (alojamientos): fila de encabezados con "#" =====
+function parseCards(grid, hi) {
+  const header = grid[hi].map(c => c.text);
+  const numCol = header.indexOf('#');
+  const items = [];
+  for (const row of grid.slice(hi + 1)) {
+    if (!/^\d+$/.test(norm(row[numCol]?.text))) continue;
+    const fields = [];
+    header.forEach((h, i) => { const v = row[i]?.text; if (h && i !== numCol && v) fields.push([h, v]); });
+    if (fields.length < 2) continue;      // filas con solo la fecha precargada = vacías
+    items.push(fields);
+  }
+  return items;
+}
+
+function parseTab(sheet) {
+  const grid = readGrid(sheet);
+  const titleCell = (grid[0] || []).map(c => c.text).find(Boolean) || '';
+  const agendaHi = grid.findIndex(r => { const h = r.map(c => lower(c.text)); return h.some(x => /^hora/.test(x)) && h.some(x => /^actividad/.test(x)); });
+  if (agendaHi >= 0) return { titleCell, agenda: parseAgenda(grid, agendaHi) };
+  const cardsHi = grid.findIndex(r => r.some(c => c.text === '#'));
+  return { titleCell, items: cardsHi >= 0 ? parseCards(grid, cardsHi) : [] };
+}
+
+function splitTitle(titleCell, tabName) {
+  // "🇯🇵  JAPÓN  ·  Tramo 05  ·  11 abr – 23 abr 2027  ·  12 noches"
+  const parts = titleCell.split('·').map(norm);
+  const flag = (parts[0] || '').match(/^\p{RI}\p{RI}/u)?.[0];
+  const dates = parts.find(p => /\d.*[–-].*\d/.test(p) && !/noche/i.test(p)) || '';
+  const nights = parts.find(p => /noche/i.test(p)) || '';
+  return { flag, dates, nights, name: tabName };
+}
+
+function parseRange(text) {
+  const m = lower(text).match(/(\d{1,2})\s*([a-z]{3})\w*\s*(\d{4})?\s*[–-]\s*(\d{1,2})\s*([a-z]{3})\w*\s*(\d{4})?/);
+  if (!m || !(m[2] in MONTHS) || !(m[5] in MONTHS)) return null;
+  const y2 = +(m[6] || m[3] || new Date().getFullYear());
+  const y1 = +(m[3] || y2);
+  return { start: new Date(y1, MONTHS[m[2]], +m[1]), end: new Date(y2, MONTHS[m[5]], +m[4], 23, 59) };
+}
+
+async function fetchWorkbook(id) {
+  const url = `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx&t=${Date.now()}`;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('Google respondió ' + res.status);
+  return XLSX.read(await res.arrayBuffer(), { type: 'array' });
+}
+
+async function loadFromGoogle() {
+  const keys = Object.keys(SOURCES);
+  const books = await Promise.all(keys.map(k => fetchWorkbook(SOURCES[k].id)));
+  const map = new Map();
+  books.forEach((wb, si) => {
+    for (const tab of wb.SheetNames) {
+      if (SKIP_TABS.includes(lower(tab))) continue;
+      const parsed = parseTab(wb.Sheets[tab]);
+      const t = splitTitle(parsed.titleCell, tab);
+      if (!map.has(tab)) map.set(tab, { name: tab, flag: '📍', dates: '', nights: '', lists: {} });
+      const c = map.get(tab);
+      if (t.flag && c.flag === '📍') c.flag = t.flag;
+      if (t.dates && !c.dates) { c.dates = t.dates; c.nights = t.nights; }
+      c.lists[keys[si]] = parsed.agenda ? { agenda: parsed.agenda } : { items: parsed.items };
+    }
+  });
+  return { updated: Date.now(), countries: [...map.values()] };
+}
+
+function save(d) { try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) {} }
+function restore() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { return null; } }
+
+// Descarga los Sheets. Solo redibuja si algo cambió, sin mover la pantalla.
+let loading = false;
+async function refresh(manual) {
+  if (loading) return;
+  loading = true;
+  if (manual) $refresh.classList.add('spin');
+  const before = data && JSON.stringify(data.countries);
+  const hadData = !!data;
+  try {
+    data = await loadFromGoogle(); save(data);
+    statusMsg = ''; statusErr = false;
+  } catch (e) {
+    statusErr = true;
+    statusMsg = data ? 'Sin conexión: mostrando lo último guardado.' : 'No se pudieron bajar los datos. Conéctate a internet una vez para cargarlos.';
+  }
+  loading = false;
+  $refresh.classList.remove('spin');
+  if (!hadData || JSON.stringify(data?.countries) !== before) render({ keepScroll: true });
+  else updateStatus();
+}
+function updateStatus() { const el = $app.querySelector('.status'); if (el) el.outerHTML = statusLine(); }
+const isStale = () => !data || Date.now() - data.updated > AUTO_EVERY;
+
+// ===== Pantallas =====
+function timeAgo(ts) {
+  const min = Math.round((Date.now() - ts) / 60000);
+  if (min < 1) return 'recién';
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  return new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short' });
+}
+function statusLine() {
+  if (!data) return `<div class="status ${statusErr ? 'err' : ''}">${esc(statusMsg || 'Cargando…')}</div>`;
+  const base = `Actualizado ${timeAgo(data.updated)}`;
+  return `<div class="status ${statusErr ? 'err' : ''}">${esc(statusErr ? `${statusMsg} (${base.toLowerCase()})` : base)}</div>`;
+}
+function isNow(c) { const r = parseRange(c.dates); const t = new Date(); return r && t >= r.start && t <= r.end; }
+const countOf = l => !l ? 0 : l.agenda ? l.agenda.reduce((n, d) => n + d.acts.length, 0) : l.items.length;
+
+function renderList(opts = {}) {
+  $title.textContent = '🌍 Viaje 2027';
+  $back.hidden = true;
+  if (!data) { $app.innerHTML = statusLine(); return; }
+  const qRaw = sessionStorage.getItem('q') || '';
+  const q = lower(qRaw);
+  const cards = data.countries.map((c, i) => {
+    if (q && !lower(c.name + ' ' + JSON.stringify(c.lists)).includes(q)) return '';
+    const now = isNow(c);
+    const na = countOf(c.lists.act), nh = countOf(c.lists.aloj);
+    return `<button class="country ${now ? 'now' : ''}" data-i="${i}">
+      <span class="flag">${c.flag}</span>
+      <span class="info">
+        ${now ? '<div class="badge">Ahora</div>' : ''}
+        <div class="name">${esc(c.name)}</div>
+        <div class="dates">${esc(c.dates)}</div>
+      </span>
+      <span class="counts">${na ? `${na} actividad${na === 1 ? '' : 'es'}<br>` : ''}${nh ? `${nh} alojamiento${nh === 1 ? '' : 's'}` : ''}</span>
+    </button>`;
+  }).join('');
+  $app.innerHTML = statusLine() +
+    `<input class="search" id="q" type="search" placeholder="Buscar país, ciudad, actividad…" value="${esc(qRaw)}">` +
+    (cards || '<div class="empty">Nada coincide con la búsqueda.</div>');
+  const $q = document.getElementById('q');
+  $q.addEventListener('input', () => {
+    sessionStorage.setItem('q', $q.value); renderList({ keepScroll: true });
+    const n = document.getElementById('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+  });
+  $app.querySelectorAll('.country').forEach(b => b.onclick = () => {
+    sessionStorage.setItem('listY', String(window.scrollY));
+    navigatedInApp = true;
+    location.hash = 'p' + b.dataset.i;
+  });
+  if (opts.keepScroll) return;
+  const y = sessionStorage.getItem('listY');
+  if (y !== null) window.scrollTo(0, +y);
+  else if (!q) $app.querySelector('.country.now')?.scrollIntoView({ block: 'center' });
+}
+
+// --- Agenda ---
+function prettyHora(h) {
+  // "MAÑANA" → "Mañana", "TARDE / NOCHE 19:00" → "Tarde / Noche 19:00"
+  return h.replace(/\p{L}+/gu, w => w === w.toUpperCase() && w.length > 1 ? w[0] + w.slice(1).toLowerCase() : w);
+}
+function dayTitle(d) {
+  if (d.date) {
+    const [y, m, dd] = d.date.split('-').map(Number);
+    const dt = new Date(y, m - 1, dd);
+    const wd = d.dia ? prettyHora(d.dia) : WEEKDAYS[dt.getDay()];
+    return `${wd} ${dd} ${MONTH_SHORT[m - 1]}`;
+  }
+  return [prettyHora(d.dia || ''), d.label].filter(Boolean).join(' ') || 'Sin fecha';
+}
+function renderAgenda(days) {
+  if (!days.length) return `<div class="empty">Todavía no hay actividades cargadas.</div>`;
+  const today = todayIso();
+  return days.map(d => {
+    let prevHora = null;
+    const acts = d.acts.map(a => {
+      const h = prettyHora(a.hora);
+      const same = h && h === prevHora;
+      prevHora = h || prevHora;
+      return `<div class="act">
+        <div class="h ${same ? 'same' : ''}">${esc(h)}</div>
+        <div class="b">
+          <div class="t">${esc(a.act || a.det)}</div>
+          ${a.act && a.det ? `<div class="x">${linkify(a.det)}</div>` : ''}
+          ${a.ciudad ? `<div class="extra">📍 ${esc(a.ciudad)}</div>` : ''}
+          ${a.extra.map(([k, v]) => `<div class="extra">${esc(k)}: ${linkify(v)}</div>`).join('')}
+        </div>
+      </div>`;
+    }).join('');
+    const isToday = d.date === today;
+    return `<section class="day ${isToday ? 'today' : ''}" ${isToday ? 'id="hoy"' : ''}>
+      <div class="day-h"><span class="d">${esc(dayTitle(d))}</span><span class="c">${esc(d.ciudad)}</span>${isToday ? '<span class="badge">Hoy</span>' : ''}</div>
+      ${acts ? `<div class="acts">${acts}</div>` : `<div class="acts"><div class="act"><div class="b x">Día libre</div></div></div>`}
+    </section>`;
+  }).join('');
+}
+
+// --- Tarjetas (alojamientos, o actividades en formato viejo) ---
+function chipClass(v) {
+  const s = lower(v);
+  if (/pagad|confirm|^si$/.test(s)) return 'ok';
+  if (/reserv|opcion|pendiente/.test(s)) return 'warn';
+  if (/cancel/.test(s)) return 'bad';
+  return '';
+}
+function renderItem(fields) {
+  const used = new Set();
+  const take = re => { const f = fields.find(([h]) => re.test(lower(h))); if (f) used.add(f[0]); return f?.[1]; };
+  const named = fields.find(([h]) => /alojamiento|actividad|nombre|^titulo/.test(lower(h)));
+  const anyLink = fields.find(([, v]) => /^https?:\/\//.test(v));
+  let title = named?.[1];
+  if (named) used.add(named[0]);
+  if (!title && anyLink) { try { title = new URL(anyLink[1]).hostname.replace(/^www\./, ''); } catch (e) {} }
+
+  const estado = take(/^estado/);
+  const where = take(/donde|ciudad|lugar|zona/);
+  const fin = take(/fecha entrada|^desde|^inicio/);
+  const fout = take(/fecha salida|^hasta|^fin/);
+  const nights = take(/^noches/);
+  const cin = take(/check-?in/);
+  const cout = take(/check-?out/);
+  const note = take(/observ|importante|nota/);
+  const links = fields.filter(([, v]) => /^https?:\/\//.test(v));
+  links.forEach(([h]) => used.add(h));
+  const rest = fields.filter(([h]) => !used.has(h));
+  const label = h => esc(h.charAt(0) + h.slice(1).toLowerCase());
+
+  const when = (fin || fout) ? `${fin || '?'} → ${fout || '?'}${nights ? ` · ${nights} noche${nights === '1' ? '' : 's'}` : ''}` : '';
+  const hours = [cin && `entrada ${cin}`, cout && `salida ${cout}`].filter(Boolean).join(' · ');
+
+  return `<div class="item">
+    <div class="top">
+      <div class="title">${esc(title || 'Sin nombre')}</div>
+      ${estado ? `<span class="chip ${chipClass(estado)}">${esc(estado)}</span>` : ''}
+    </div>
+    ${where ? `<div class="sub">📍 ${esc(where)}</div>` : ''}
+    ${when ? `<div class="sub">📅 ${esc(when)}</div>` : ''}
+    ${hours ? `<div class="sub">🕒 ${esc(hours)}</div>` : ''}
+    ${note ? `<div class="note">${linkify(note)}</div>` : ''}
+    ${links.length || rest.length ? `<div class="row-btns">
+      ${links.map(([, v]) => `<a href="${esc(v)}" target="_blank" rel="noopener">Abrir ↗</a>`).join('')}
+      ${rest.length ? `<button class="more" type="button">Pagos y más ▾</button>` : ''}
+    </div>` : ''}
+    ${rest.length ? `<dl class="more-data">${rest.map(([h, v]) => `<dt>${label(h)}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : ''}
+  </div>`;
+}
+
+function renderCountry(i, opts = {}) {
+  const c = data?.countries[i];
+  if (!c) { history.replaceState(null, '', location.pathname + location.search); renderList(); return; }
+  $title.textContent = `${c.flag} ${c.name}`;
+  $back.hidden = false;
+  const tab = TAB_ORDER.includes(sessionStorage.getItem('tab')) ? sessionStorage.getItem('tab') : TAB_ORDER[0];
+  const hero = [c.dates, c.nights].filter(Boolean).join(' · ');
+  const l = c.lists[tab];
+  let body;
+  if (!l) body = `<div class="empty">No hay pestaña "${esc(c.name)}" en ${SOURCES[tab].label}.</div>`;
+  else if (l.agenda) body = renderAgenda(l.agenda);
+  else body = l.items.length ? l.items.map(renderItem).join('') : `<div class="empty">Todavía no hay nada cargado.</div>`;
+
+  $app.innerHTML = statusLine() +
+    (hero ? `<div class="hero">${esc(hero)}</div>` : '') +
+    `<div class="tabs">${TAB_ORDER.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${SOURCES[k].label} (${countOf(c.lists[k])})</button>`).join('')}</div>` +
+    body;
+
+  $app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { sessionStorage.setItem('tab', b.dataset.tab); renderCountry(i); });
+  // "Pagos y más": abre/cierra los datos secundarios de la tarjeta
+  $app.querySelectorAll('.row-btns .more').forEach(b => b.onclick = () => {
+    const open = b.closest('.item').classList.toggle('open');
+    b.textContent = open ? 'Pagos y más ▴' : 'Pagos y más ▾';
+  });
+  if (opts.keepScroll) return;
+  const hoy = document.getElementById('hoy');
+  if (hoy) hoy.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+}
+
+function render(opts = {}) {
+  const m = location.hash.match(/^#p(\d+)$/);
+  if (m && data) renderCountry(+m[1], opts); else renderList(opts);
+}
+
+// Volver: cambia de pantalla dentro de la app, nunca recarga ni vuelve a bajar los Excel
+let navigatedInApp = false;
+$back.onclick = () => {
+  if (navigatedInApp) { navigatedInApp = false; history.back(); }
+  else { history.replaceState(null, '', location.pathname + location.search); render(); }
+};
+$refresh.onclick = () => refresh(true);
+window.addEventListener('hashchange', () => render());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && navigator.onLine && isStale()) refresh();
+});
+
+data = restore();
+render();
+if (isStale()) refresh();     // al abrir: baja los Excel solo si no hay datos o tienen más de 30 min
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

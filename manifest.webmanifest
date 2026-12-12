@@ -1,0 +1,9 @@
+{
+  "name": "Viaje 2027",
+  "short_name": "Viaje",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#f6f5f2",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}
